@@ -12,6 +12,7 @@
 #include <linux/bitops.h>
 #include <linux/errno.h>
 #include <linux/backlight.h>
+#include <linux/notifier.h>
 #include <drm/drm_panel.h>
 #include <drm/msm_drm.h>
 #include <drm/msm_drm_pp.h>
@@ -153,6 +154,7 @@ struct dsi_backlight_config {
 	/* WLED params */
 	struct led_trigger *wled;
 	struct backlight_device *raw_bd;
+	bool black_frame_cleared;
 
 	/* DCS params */
 	bool lp_mode;
@@ -245,6 +247,10 @@ struct dsi_panel {
 	u32 num_display_modes;
 
 	struct dsi_regulator_info power_info;
+	struct dsi_regulator_info touch_power_info;
+	struct notifier_block touch_reboot;
+	bool touch_gesture_enabled;
+	bool touch_shutdown;
 	struct dsi_backlight_config bl_config;
 	struct dsi_panel_reset_config reset_config;
 	struct dsi_pinctrl_info pinctrl;
@@ -347,6 +353,13 @@ int dsi_panel_get_dfps_caps(struct dsi_panel *panel,
 int dsi_panel_pre_prepare(struct dsi_panel *panel);
 
 int dsi_panel_tx_status_offset_cmd(struct dsi_panel *panel);
+
+int dsi_panel_tx_cmds(struct dsi_panel *panel,
+		struct dsi_panel_cmd_set *set, enum dsi_cmd_set_type type);
+
+int dsi_panel_parse_cmd_set(struct dsi_panel_cmd_set *cmd,
+		const char *name, const char *state_name,
+		struct dsi_parser_utils *utils);
 
 int dsi_panel_tx_cmd_set(struct dsi_panel *panel,
 		enum dsi_cmd_set_type type);

@@ -17,10 +17,23 @@ struct dsi_panel_cmd_set;
 struct dsi_parser_utils;
 struct dsi_display_mode;
 
+struct dsi_panel_mi_fps_cmd {
+	u32 fps;
+	struct dsi_panel_cmd_set commands;
+};
+
 enum dsi_panel_mi_doze {
 	DSI_PANEL_MI_DOZE_OFF,
 	DSI_PANEL_MI_DOZE_LBM,
 	DSI_PANEL_MI_DOZE_HBM,
+};
+
+struct dsi_panel_mi_esd_irq {
+	int irq;
+	u32 flags;
+	bool registered;
+	bool enabled;
+	bool wake_enabled;
 };
 
 /**
@@ -46,9 +59,7 @@ enum dsi_panel_mi_doze {
  * @lhbm_nits:    Active local HBM brightness, 0 if off.
  * @lhbm_white:   Calibrated white gamma (register 0xD0).
  * @lhbm_white_valid: @lhbm_white was provided by the bootloader.
- * @esd_irq:      Interrupt of the panel error flag, 0 if not available.
- * @esd_irq_flags: Trigger flags of @esd_irq.
- * @esd_irq_enabled: @esd_irq is enabled.
+ * @esd_irqs:     Panel error lines; IRQ 0 means the line is unavailable.
  * @esd_ignore_in_doze: Ignore panel errors while in doze.
  * @dbv_skip:     Range of DBVs the panel can't display, mapped to the DBV below.
  * @bl_sync_threshold: DBVs above this need the BL sync commands, 0 if unused.
@@ -76,6 +87,13 @@ enum dsi_panel_mi_doze {
  * @underflow_black: Show black instead of blue on video mode underflows.
  * @dfps_vfp:     <fps vfp> pairs overriding the dynamic fps front porches.
  * @dfps_vfp_count: Number of u32 in @dfps_vfp.
+ * @dfps_hfp:     <fps hfp> pairs in full display coordinates.
+ * @dfps_hfp_count: Number of u32 in @dfps_hfp.
+ * @dfps_min_latch_delay_us: Minimum delay before disabling DSI timing double buffering.
+ * @fps_cmds:     Panel commands selected by the active video refresh rate.
+ * @fps_cmd_count: Number of entries in @fps_cmds.
+ * @fps_clear:    Optional command set for leaving the 60 Hz panel state.
+ * @fps_cmd_last_rate: Last rate successfully written to the panel.
  */
 struct dsi_panel_mi {
 	bool hbm_reg53;
@@ -101,9 +119,7 @@ struct dsi_panel_mi {
 	u8 lhbm_white[6];
 	bool lhbm_white_valid;
 
-	int esd_irq;
-	u32 esd_irq_flags;
-	bool esd_irq_enabled;
+	struct dsi_panel_mi_esd_irq esd_irqs[2];
 	bool esd_ignore_in_doze;
 
 	u32 dbv_skip[2];
@@ -135,8 +151,15 @@ struct dsi_panel_mi {
 	int vdc_update_count;
 
 	bool underflow_black;
-	u32 dfps_vfp[8];
+	u32 dfps_vfp[16];
 	int dfps_vfp_count;
+	u32 dfps_hfp[16];
+	int dfps_hfp_count;
+	u32 dfps_min_latch_delay_us;
+	struct dsi_panel_mi_fps_cmd *fps_cmds;
+	u32 fps_cmd_count;
+	struct dsi_panel_cmd_set fps_clear;
+	u32 fps_cmd_last_rate;
 };
 
 void dsi_panel_mi_parse(struct dsi_panel *panel);
@@ -171,11 +194,23 @@ void dsi_panel_mi_read_batch(struct dsi_panel *panel);
 
 void dsi_panel_mi_update_on_cmds(struct dsi_panel *panel);
 
+int dsi_panel_mi_parse_fps_cmds(struct dsi_panel *panel);
+
+void dsi_panel_mi_free_fps_cmds(struct dsi_panel *panel);
+
+bool dsi_panel_mi_has_fps_commands(struct dsi_panel *panel);
+
+void dsi_panel_mi_fps_commands(struct dsi_panel *panel);
+
+bool dsi_panel_mi_send_fps_clear(struct dsi_panel *panel);
+
 bool dsi_panel_mi_has_fps_gamma(struct dsi_panel *panel);
 
 void dsi_panel_mi_fps_gamma(struct dsi_panel *panel);
 
-void dsi_panel_mi_override_dfps_vfp(struct dsi_panel *panel,
+bool dsi_panel_mi_override_dfps_timing(struct dsi_panel *panel,
 		struct dsi_display_mode *mode);
+
+bool dsi_panel_mi_has_dfps_hfp(struct dsi_panel *panel, u32 fps);
 
 #endif /* _DSI_PANEL_MI_H_ */
